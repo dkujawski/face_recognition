@@ -77,58 +77,44 @@ User-contributed shared Jupyter notebook demo (not officially supported): [![Dee
 
 ## Installation
 
+> Detailed installation instructions live in the [Getting Started guide](docs/getting-started.md).
+
 ### Requirements
 
-  * Python 3.3+ or Python 2.7
-  * macOS or Linux (Windows not officially supported, but might work)
+- Python 3.9 or newer.
+- CMake and a C/C++ toolchain (required by dlib).
+- libjpeg/libpng and related codec libraries.
+- [uv](https://github.com/astral-sh/uv) (recommended) or pip.
 
-### Installation Options:
-
-#### Installing on Mac or Linux
-
-First, make sure you have dlib already installed with Python bindings:
-
-  * [How to install dlib from source on macOS or Ubuntu](https://gist.github.com/ageitgey/629d75c1baac34dfa5ca2a1928a7aeaf)
-  
-Then, make sure you have cmake installed:  
- 
-```brew install cmake```
-
-Finally, install this module from pypi using `pip3` (or `pip2` for Python 2):
+### Quick Install (PyPI)
 
 ```bash
-pip3 install face_recognition
+uv pip install face_recognition
+# or
+pip install face_recognition
 ```
 
-Alternatively, you can try this library with [Docker](https://www.docker.com/), see [this section](#deployment).
+Both commands compile `dlib` as part of the installation. Expect the process to take several minutes on first install.
 
-If you are having trouble with installation, you can also try out a
-[pre-configured VM](https://medium.com/@ageitgey/try-deep-learning-in-python-now-with-a-fully-pre-configured-vm-1d97d4c3e9b).
-
-#### Installing on an Nvidia Jetson Nano board
-
- * [Jetson Nano installation instructions](https://medium.com/@ageitgey/build-a-hardware-based-face-recognition-system-for-150-with-the-nvidia-jetson-nano-and-python-a25cb8c891fd)
-   * Please follow the instructions in the article carefully. There is current a bug in the CUDA libraries on the Jetson Nano that will cause this library to fail silently if you don't follow the instructions in the article to comment out a line in dlib and recompile it.
-
-#### Installing on Raspberry Pi 2+
-
-  * [Raspberry Pi 2+ installation instructions](https://gist.github.com/ageitgey/1ac8dbe8572f3f533df6269dab35df65)
-
-#### Installing on FreeBSD
+### From Source
 
 ```bash
-pkg install graphics/py-face_recognition
+git clone https://github.com/ageitgey/face_recognition.git
+cd face_recognition
+uv sync --group dev --group docs
 ```
 
-#### Installing on Windows
+This installs dependencies into `.venv/` and sets up the project in editable mode. Use `make check` to run linting, type checking, and tests.
 
-While Windows isn't officially supported, helpful users have posted instructions on how to install this library:
+### Platform Notes
 
-  * [@masoudr's Windows 10 installation guide (dlib + face_recognition)](https://github.com/ageitgey/face_recognition/issues/175#issue-257710508)
+- **macOS/Linux:** Install build prerequisites first (see the Getting Started guide).
+- **Windows:** Install the Visual Studio Build Tools (with C++ workload) and CMake. `uv` provides a managed virtual environment.
+- **Jetson Nano / Raspberry Pi:** Follow the linked community guides to compile dlib with the appropriate architecture flags.
+- **Docker:** A sample [`Dockerfile`](Dockerfile) is included with a uv-based workflow.
+- **FreeBSD:** `pkg install graphics/py-face_recognition`
 
-#### Installing a pre-configured Virtual Machine image
-
-  * [Download the pre-configured VM image](https://medium.com/@ageitgey/try-deep-learning-in-python-now-with-a-fully-pre-configured-vm-1d97d4c3e9b) (for VMware Player or VirtualBox).
+If you are having trouble with installation, try the [pre-configured VM](https://medium.com/@ageitgey/try-deep-learning-in-python-now-with-a-fully-pre-configured-vm-1d97d4c3e9b) or use the Docker image.
 
 ## Usage
 
@@ -209,10 +195,10 @@ $ face_recognition --tolerance 0.54 ./pictures_of_people_i_know/ ./unknown_pictu
 ```
 
 If you want to see the face distance calculated for each match in order
-to adjust the tolerance setting, you can use `--show-distance true`:
+to adjust the tolerance setting, use the `--show-distance` flag:
 
 ```bash
-$ face_recognition --show-distance true ./pictures_of_people_i_know/ ./unknown_pictures/
+$ face_recognition --show-distance ./pictures_of_people_i_know/ ./unknown_pictures/
 
 /unknown_pictures/unknown.jpg,Barack Obama,0.378542298956785
 /face_recognition_test/unknown_pictures/unknown.jpg,unknown_person,None

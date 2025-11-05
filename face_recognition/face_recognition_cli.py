@@ -1,116 +1,160 @@
-# -*- coding: utf-8 -*-
-from __future__ import print_function
-import click
-import os
-import re
-import face_recognition.api as face_recognition
-import multiprocessing
+from __future__ import annotations
+
 import itertools
-import sys
-import PIL.Image
+from pathlib import Path
+from typing import Iterable
+
+import click
 import numpy as np
+from PIL import Image
+
+import face_recognition.api as face_recognition
+from face_recognition.cli_utils import get_multiprocessing_context, image_files_in_folder
 
 
-def scan_known_people(known_people_folder):
-    known_names = []
-    known_face_encodings = []
+def scan_known_people(known_people_folder: Path) -> tuple[list[str], list[np.ndarray]]:
+    """Load known people encodings from a directory of images."""
+    known_names: list[str] = []
+    known_face_encodings: list[np.ndarray] = []
 
-    for file in image_files_in_folder(known_people_folder):
-        basename = os.path.splitext(os.path.basename(file))[0]
-        img = face_recognition.load_image_file(file)
+    for image_path in image_files_in_folder(known_people_folder):
+        basename = image_path.stem
+        img = face_recognition.load_image_file(image_path)
         encodings = face_recognition.face_encodings(img)
 
         if len(encodings) > 1:
-            click.echo("WARNING: More than one face found in {}. Only considering the first face.".format(file))
+            click.echo(
+                f"WARNING: More than one face found in {image_path}. Only considering the first face.",
+                err=True,
+            )
 
-        if len(encodings) == 0:
-            click.echo("WARNING: No faces found in {}. Ignoring file.".format(file))
-        else:
-            known_names.append(basename)
-            known_face_encodings.append(encodings[0])
+        if not encodings:
+            click.echo(f"WARNING: No faces found in {image_path}. Ignoring file.", err=True)
+            continue
+
+        known_names.append(basename)
+        known_face_encodings.append(encodings[0])
 
     return known_names, known_face_encodings
 
 
-def print_result(filename, name, distance, show_distance=False):
+def print_result(filename: Path, name: str, distance: float | None, show_distance: bool = False) -> None:
+    """Print a formatted result row."""
     if show_distance:
-        print("{},{},{}".format(filename, name, distance))
-    else:
-        print("{},{}".format(filename, name))
+        click.echo(f"{filename},{name},{distance}")
+        return
+    click.echo(f"{filename},{name}")
 
 
-def test_image(image_to_check, known_names, known_face_encodings, tolerance=0.6, show_distance=False):
+def _shrink_image_if_needed(image: np.ndarray, max_size: int = 1600) -> np.ndarray:
+    """Downscale the image if it is much larger than necessary."""
+    if max(image.shape) <= max_size:
+        return image
+    pil_img = Image.fromarray(image)
+    pil_img.thumbnail((max_size, max_size), Image.LANCZOS)
+    return np.asarray(pil_img)
+
+
+def test_image(
+    image_to_check: Path,
+    known_names: Iterable[str],
+    known_face_encodings: Iterable[np.ndarray],
+    tolerance: float = 0.6,
+    show_distance: bool = False,
+) -> None:
+    """Evaluate an image against known faces."""
     unknown_image = face_recognition.load_image_file(image_to_check)
+    unknown_image = _shrink_image_if_needed(unknown_image)
 
-    # Scale down image if it's giant so things run a little faster
-    if max(unknown_image.shape) > 1600:
-        pil_img = PIL.Image.fromarray(unknown_image)
-        pil_img.thumbnail((1600, 1600), PIL.Image.LANCZOS)
-        unknown_image = np.array(pil_img)
+    known_face_encodings_list = list(known_face_encodings)
+    known_names_list = list(known_names)
 
     unknown_encodings = face_recognition.face_encodings(unknown_image)
 
     for unknown_encoding in unknown_encodings:
-        distances = face_recognition.face_distance(known_face_encodings, unknown_encoding)
-        result = list(distances <= tolerance)
+        distances = face_recognition.face_distance(known_face_encodings_list, unknown_encoding)
+        matches = distances <= tolerance
 
-        if True in result:
-            [print_result(image_to_check, name, distance, show_distance) for is_match, name, distance in zip(result, known_names, distances) if is_match]
+        if matches.any():
+            for is_match, name, distance in zip(matches, known_names_list, distances):
+                if is_match:
+                    print_result(image_to_check, name, float(distance), show_distance)
         else:
             print_result(image_to_check, "unknown_person", None, show_distance)
 
     if not unknown_encodings:
-        # print out fact that no faces were found in image
         print_result(image_to_check, "no_persons_found", None, show_distance)
 
 
-def image_files_in_folder(folder):
-    return [os.path.join(folder, f) for f in os.listdir(folder) if re.match(r'.*\.(jpg|jpeg|png)', f, flags=re.I)]
+def process_images_in_process_pool(
+    images_to_check: list[Path],
+    known_names: list[str],
+    known_face_encodings: list[np.ndarray],
+    number_of_cpus: int,
+    tolerance: float,
+    show_distance: bool,
+) -> None:
+    """Process images in parallel using a multiprocessing pool."""
+    processes = None if number_of_cpus == -1 else number_of_cpus
 
-
-def process_images_in_process_pool(images_to_check, known_names, known_face_encodings, number_of_cpus, tolerance, show_distance):
-    if number_of_cpus == -1:
-        processes = None
-    else:
-        processes = number_of_cpus
-
-    # macOS will crash due to a bug in libdispatch if you don't use 'forkserver'
-    context = multiprocessing
-    if "forkserver" in multiprocessing.get_all_start_methods():
-        context = multiprocessing.get_context("forkserver")
-
-    pool = context.Pool(processes=processes)
-
-    function_parameters = zip(
-        images_to_check,
-        itertools.repeat(known_names),
-        itertools.repeat(known_face_encodings),
-        itertools.repeat(tolerance),
-        itertools.repeat(show_distance)
-    )
-
-    pool.starmap(test_image, function_parameters)
+    ctx = get_multiprocessing_context()
+    with ctx.Pool(processes=processes) as pool:
+        function_parameters = zip(
+            images_to_check,
+            itertools.repeat(known_names),
+            itertools.repeat(known_face_encodings),
+            itertools.repeat(tolerance),
+            itertools.repeat(show_distance),
+        )
+        pool.starmap(test_image, function_parameters)
 
 
 @click.command()
-@click.argument('known_people_folder')
-@click.argument('image_to_check')
-@click.option('--cpus', default=1, help='number of CPU cores to use in parallel (can speed up processing lots of images). -1 means "use all in system"')
-@click.option('--tolerance', default=0.6, help='Tolerance for face comparisons. Default is 0.6. Lower this if you get multiple matches for the same person.')
-@click.option('--show-distance', default=False, type=bool, help='Output face distance. Useful for tweaking tolerance setting.')
-def main(known_people_folder, image_to_check, cpus, tolerance, show_distance):
+@click.argument(
+    "known_people_folder",
+    type=click.Path(exists=True, file_okay=False, readable=True, path_type=Path),
+)
+@click.argument(
+    "image_to_check",
+    type=click.Path(exists=True, readable=True, path_type=Path),
+)
+@click.option(
+    "--cpus",
+    default=1,
+    type=int,
+    show_default=True,
+    help="Number of CPU cores to use in parallel (-1 uses all cores).",
+)
+@click.option(
+    "--tolerance",
+    default=0.6,
+    type=float,
+    show_default=True,
+    help="Tolerance for face comparisons. Lower values are more strict.",
+)
+@click.option(
+    "--show-distance",
+    is_flag=True,
+    default=False,
+    help="Include face distance scores in the output.",
+)
+def main(
+    known_people_folder: Path,
+    image_to_check: Path,
+    cpus: int,
+    tolerance: float,
+    show_distance: bool,
+) -> None:
+    """Command line tool for identifying known people in images."""
     known_names, known_face_encodings = scan_known_people(known_people_folder)
 
-    # Multi-core processing only supported on Python 3.4 or greater
-    if (sys.version_info < (3, 4)) and cpus != 1:
-        click.echo("WARNING: Multi-processing support requires Python 3.4 or greater. Falling back to single-threaded processing!")
-        cpus = 1
-
-    if os.path.isdir(image_to_check):
-        if cpus == 1:
-            [test_image(image_file, known_names, known_face_encodings, tolerance, show_distance) for image_file in image_files_in_folder(image_to_check)]
+    if image_to_check.is_dir():
+        images = image_files_in_folder(image_to_check)
+        if cpus == 1 or len(images) <= 1:
+            for image_file in images:
+                test_image(image_file, known_names, known_face_encodings, tolerance, show_distance)
         else:
-            process_images_in_process_pool(image_files_in_folder(image_to_check), known_names, known_face_encodings, cpus, tolerance, show_distance)
+            process_images_in_process_pool(images, known_names, known_face_encodings, cpus, tolerance, show_distance)
     else:
         test_image(image_to_check, known_names, known_face_encodings, tolerance, show_distance)
 

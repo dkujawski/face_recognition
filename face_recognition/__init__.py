@@ -1,7 +1,29 @@
-# -*- coding: utf-8 -*-
+from __future__ import annotations
 
-__author__ = """Adam Geitgey"""
-__email__ = 'ageitgey@gmail.com'
-__version__ = '1.4.0'
+from importlib import metadata
 
-from .api import load_image_file, face_locations, batch_face_locations, face_landmarks, face_encodings, compare_faces, face_distance
+from .api import (
+    batch_face_locations,
+    compare_faces,
+    face_distance,
+    face_encodings,
+    face_landmarks,
+    face_locations,
+    load_image_file,
+)
+
+__all__ = [
+    "batch_face_locations",
+    "compare_faces",
+    "face_distance",
+    "face_encodings",
+    "face_landmarks",
+    "face_locations",
+    "load_image_file",
+    "__version__",
+]
+
+try:
+    __version__ = metadata.version("face_recognition")
+except metadata.PackageNotFoundError:  # pragma: no cover - used during local development
+    __version__ = "0.0.0"

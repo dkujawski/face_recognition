@@ -1,88 +1,46 @@
-.PHONY: clean clean-test clean-pyc clean-build docs help
+.PHONY: help sync lint format typecheck test build docs docs-serve clean clean-build clean-pyc check
 .DEFAULT_GOAL := help
-define BROWSER_PYSCRIPT
-import os, webbrowser, sys
-try:
-	from urllib import pathname2url
-except:
-	from urllib.request import pathname2url
 
-webbrowser.open("file://" + pathname2url(os.path.abspath(sys.argv[1])))
-endef
-export BROWSER_PYSCRIPT
+UV ?= uv
+UV_SYNC_FLAGS ?= --locked
+UV_SYNC_GROUPS ?= --group dev --group docs
+UV_RUN_FLAGS ?= --locked
+UV_RUN_DEV := $(UV) run $(UV_RUN_FLAGS) --group dev
+UV_RUN_DOCS := $(UV) run $(UV_RUN_FLAGS) --group docs
 
-define PRINT_HELP_PYSCRIPT
-import re, sys
+help: ## Show available targets.
+	@grep -E '^[a-zA-Z_-]+:.*?##' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "%-18s %s\n", $$1, $$2}'
 
-for line in sys.stdin:
-	match = re.match(r'^([a-zA-Z_-]+):.*?## (.*)$$', line)
-	if match:
-		target, help = match.groups()
-		print("%-20s %s" % (target, help))
-endef
-export PRINT_HELP_PYSCRIPT
-BROWSER := python3 -c "$$BROWSER_PYSCRIPT"
+sync: ## Install project + development dependencies using uv.
+	$(UV) sync $(UV_SYNC_FLAGS) $(UV_SYNC_GROUPS)
 
-help:
-	@python3 -c "$$PRINT_HELP_PYSCRIPT" < $(MAKEFILE_LIST)
+lint: ## Run static analysis checks.
+	$(UV_RUN_DEV) ruff check . --fix
 
-clean: clean-build clean-pyc clean-test ## remove all build, test, coverage and Python artifacts
+format: ## Format source files in-place.
+	$(UV_RUN_DEV) ruff format .
 
+typecheck: ## Run static type checking with mypy.
+	$(UV_RUN_DEV) mypy face_recognition
 
-clean-build: ## remove build artifacts
-	rm -fr build/
-	rm -fr dist/
-	rm -fr .eggs/
-	find . -name '*.egg-info' -exec rm -fr {} +
-	find . -name '*.egg' -exec rm -f {} +
+test: ## Run the test suite.
+	$(UV_RUN_DEV) pytest
 
-clean-pyc: ## remove Python file artifacts
-	find . -name '*.pyc' -exec rm -f {} +
-	find . -name '*.pyo' -exec rm -f {} +
-	find . -name '*~' -exec rm -f {} +
-	find . -name '__pycache__' -exec rm -fr {} +
+check: lint typecheck test ## Run the full quality gate.
 
-clean-test: ## remove test and coverage artifacts
-	rm -fr .tox/
-	rm -f .coverage
-	rm -fr htmlcov/
+build: ## Build source and wheel distributions.
+	$(UV) build
 
-lint: ## check style with flake8
-	flake8 face_recognition tests
+docs: ## Build the MkDocs documentation site.
+	$(UV_RUN_DOCS) mkdocs build
 
-test: ## run tests quickly with the default Python
+docs-serve: ## Serve documentation with live reload.
+	$(UV_RUN_DOCS) mkdocs serve -a 127.0.0.1:8000
 
-		python3 setup.py test
+clean: clean-build clean-pyc ## Remove build and Python artifacts.
 
-test-all: ## run tests on every Python version with tox
-	tox
+clean-build: ## Remove build artifacts.
+	rm -rf build dist .eggs *.egg-info
 
-coverage: ## check code coverage quickly with the default Python
-
-		coverage run --source face_recognition setup.py test
-
-		coverage report -m
-		coverage html
-		$(BROWSER) htmlcov/index.html
-
-docs: ## generate Sphinx HTML documentation, including API docs
-	sphinx-apidoc -o docs/ face_recognition
-	$(MAKE) -C docs clean
-	$(MAKE) -C docs html
-	$(BROWSER) docs/_build/html/index.html
-
-servedocs: docs ## compile the docs watching for changes
-	watchmedo shell-command -p '*.rst' -c '$(MAKE) -C docs html' -R -D .
-
-release: clean ## package and upload a release
-	python3 setup.py sdist
-	python3 setup.py bdist_wheel
-	twine upload dist/*
-
-dist: clean ## builds source and wheel package
-	python3 setup.py sdist
-	python3 setup.py bdist_wheel
-	ls -l dist
-
-install: clean ## install the package to the active Python's site-packages
-	python3 setup.py install
+clean-pyc: ## Remove Python compiled files.
+	find . -name '__pycache__' -prune -exec rm -rf {} + -o -name '*.py[co]' -delete

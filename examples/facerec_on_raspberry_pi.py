@@ -7,8 +7,8 @@
 # https://gist.github.com/ageitgey/1ac8dbe8572f3f533df6269dab35df65
 
 import face_recognition
-import picamera
 import numpy as np
+import picamera
 
 # Get a reference to the Raspberry Pi camera.
 # If this fails, make sure you have a camera connected to the RPi and that you

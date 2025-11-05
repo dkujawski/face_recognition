@@ -1,6 +1,6 @@
 import face_recognition
-from PIL import Image, ImageDraw
 import numpy as np
+from PIL import Image, ImageDraw
 
 # This is an example of running face recognition on a single image
 # and drawing a box around each person that was identified.
@@ -14,14 +14,8 @@ biden_image = face_recognition.load_image_file("biden.jpg")
 biden_face_encoding = face_recognition.face_encodings(biden_image)[0]
 
 # Create arrays of known face encodings and their names
-known_face_encodings = [
-    obama_face_encoding,
-    biden_face_encoding
-]
-known_face_names = [
-    "Barack Obama",
-    "Joe Biden"
-]
+known_face_encodings = [obama_face_encoding, biden_face_encoding]
+known_face_names = ["Barack Obama", "Joe Biden"]
 
 # Load an image with an unknown face
 unknown_image = face_recognition.load_image_file("two_people.jpg")
