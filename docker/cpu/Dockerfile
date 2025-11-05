@@ -25,10 +25,13 @@ RUN apt-get -y update && apt-get install -y --fix-missing \
     zip \
     && apt-get clean && rm -rf /tmp/* /var/tmp/*
 
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:${PATH}"
+
 # Virtual Environment
 ENV VIRTUAL_ENV=/opt/venv
 RUN python3 -m venv $VIRTUAL_ENV
-ENV PATH="$VIRTUAL_ENV/bin:$PATH"
+ENV PATH="/root/.local/bin:$VIRTUAL_ENV/bin:$PATH"
 
 # Install Dlib
 ENV CFLAGS=-static
@@ -37,7 +40,7 @@ RUN pip3 install --upgrade pip && \
     cd dlib/ && \
     python3 setup.py install --set BUILD_SHARED_LIBS=OFF
 
-RUN pip3 install face_recognition
+RUN uv pip install face_recognition
 
 
 # Runtime Image

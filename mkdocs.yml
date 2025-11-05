@@ -1,0 +1,48 @@
+site_name: Face Recognition
+site_description: "Practical face detection and recognition tools for Python."
+site_url: https://github.com/ageitgey/face_recognition
+repo_url: https://github.com/ageitgey/face_recognition
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.top
+    - navigation.sections
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to light mode
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to dark mode
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+  - pymdownx.tabbed
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/ageitgey/face_recognition
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - Usage:
+      - Library: usage.md
+      - CLI: cli.md
+      - API Reference: api.md
+  - Development:
+      - Guide: development.md
+      - Changelog: changelog.md

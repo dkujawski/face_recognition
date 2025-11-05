@@ -32,15 +32,17 @@ RUN apt-get update -y && apt-get install -y \
     zip \
     && apt-get clean && rm -rf /tmp/* /var/tmp/*
 
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:${PATH}"
 
 # Virtual Environment
 ENV VIRTUAL_ENV=/opt/venv
 RUN python3 -m venv $VIRTUAL_ENV
-ENV PATH="$VIRTUAL_ENV/bin:$PATH"
+ENV PATH="/root/.local/bin:$VIRTUAL_ENV/bin:$PATH"
 
-# Scikit learn
+# Scikit build helper
 RUN pip3 install --upgrade pip && \
-    pip3 install scikit-build
+    uv pip install scikit-build
 
 # Install dlib
 ENV CFLAGS=-static
@@ -52,7 +54,7 @@ RUN git clone -b 'v19.21' --single-branch https://github.com/davisking/dlib.git 
     python3 /dlib/setup.py install --set BUILD_SHARED_LIBS=OFF
 
 # Install face recognition
-RUN pip3 install face_recognition
+RUN uv pip install face_recognition
 
 # Runtime Image
 FROM nvidia/cuda:11.2.0-cudnn8-runtime

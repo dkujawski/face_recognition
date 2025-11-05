@@ -1,11 +1,11 @@
-import face_recognition
-import cv2
-from multiprocessing import Process, Manager, cpu_count, set_start_method
-import time
-import numpy
-import threading
 import platform
+import threading
+import time
+from multiprocessing import Manager, Process, cpu_count, set_start_method
 
+import cv2
+import face_recognition
+import numpy
 
 # This is a little bit complicated (but fast) example of running face recognition on live video from your webcam.
 # This example is using multiprocess.
@@ -59,7 +59,6 @@ def process(worker_id, read_frame_list, write_frame_list, Global, worker_num):
     known_face_encodings = Global.known_face_encodings
     known_face_names = Global.known_face_names
     while not Global.is_exit:
-
         # Wait to read
         while Global.read_num != worker_id or Global.read_num != prev_id(Global.buff_num, worker_num):
             # If the user has requested to end the app, then stop waiting for webcam frames
@@ -115,11 +114,10 @@ def process(worker_id, read_frame_list, write_frame_list, Global, worker_num):
         Global.write_num = next_id(Global.write_num, worker_num)
 
 
-if __name__ == '__main__':
-
+if __name__ == "__main__":
     # Fix Bug on MacOS
-    if platform.system() == 'Darwin':
-        set_start_method('forkserver')
+    if platform.system() == "Darwin":
+        set_start_method("forkserver")
 
     # Global variables
     Global = Manager().Namespace()
@@ -141,7 +139,16 @@ if __name__ == '__main__':
     p = []
 
     # Create a thread to capture frames (if uses subprocess, it will crash on Mac)
-    p.append(threading.Thread(target=capture, args=(read_frame_list, Global, worker_num,)))
+    p.append(
+        threading.Thread(
+            target=capture,
+            args=(
+                read_frame_list,
+                Global,
+                worker_num,
+            ),
+        )
+    )
     p[0].start()
 
     # Load a sample picture and learn how to recognize it.
@@ -153,18 +160,23 @@ if __name__ == '__main__':
     biden_face_encoding = face_recognition.face_encodings(biden_image)[0]
 
     # Create arrays of known face encodings and their names
-    Global.known_face_encodings = [
-        obama_face_encoding,
-        biden_face_encoding
-    ]
-    Global.known_face_names = [
-        "Barack Obama",
-        "Joe Biden"
-    ]
+    Global.known_face_encodings = [obama_face_encoding, biden_face_encoding]
+    Global.known_face_names = ["Barack Obama", "Joe Biden"]
 
     # Create workers
     for worker_id in range(1, worker_num + 1):
-        p.append(Process(target=process, args=(worker_id, read_frame_list, write_frame_list, Global, worker_num,)))
+        p.append(
+            Process(
+                target=process,
+                args=(
+                    worker_id,
+                    read_frame_list,
+                    write_frame_list,
+                    Global,
+                    worker_num,
+                ),
+            )
+        )
         p[worker_id].start()
 
     # Start to show video
@@ -199,10 +211,10 @@ if __name__ == '__main__':
                 Global.frame_delay = 0
 
             # Display the resulting image
-            cv2.imshow('Video', write_frame_list[prev_id(Global.write_num, worker_num)])
+            cv2.imshow("Video", write_frame_list[prev_id(Global.write_num, worker_num)])
 
         # Hit 'q' on the keyboard to quit!
-        if cv2.waitKey(1) & 0xFF == ord('q'):
+        if cv2.waitKey(1) & 0xFF == ord("q"):
             Global.is_exit = True
             break
 

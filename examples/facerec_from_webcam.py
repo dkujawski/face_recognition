@@ -1,5 +1,5 @@
-import face_recognition
 import cv2
+import face_recognition
 import numpy as np
 
 # This is a super simple (but slow) example of running face recognition on live video from your webcam.
@@ -21,14 +21,8 @@ biden_image = face_recognition.load_image_file("biden.jpg")
 biden_face_encoding = face_recognition.face_encodings(biden_image)[0]
 
 # Create arrays of known face encodings and their names
-known_face_encodings = [
-    obama_face_encoding,
-    biden_face_encoding
-]
-known_face_names = [
-    "Barack Obama",
-    "Joe Biden"
-]
+known_face_encodings = [obama_face_encoding, biden_face_encoding]
+known_face_names = ["Barack Obama", "Joe Biden"]
 
 while True:
     # Grab a single frame of video
@@ -68,10 +62,10 @@ while True:
         cv2.putText(frame, name, (left + 6, bottom - 6), font, 1.0, (255, 255, 255), 1)
 
     # Display the resulting image
-    cv2.imshow('Video', frame)
+    cv2.imshow("Video", frame)
 
     # Hit 'q' on the keyboard to quit!
-    if cv2.waitKey(1) & 0xFF == ord('q'):
+    if cv2.waitKey(1) & 0xFF == ord("q"):
         break
 
 # Release handle to the webcam

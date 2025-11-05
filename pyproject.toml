@@ -1,2 +1,112 @@
 [build-system]
-requires = ["setuptools", "wheel"]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "face_recognition"
+version = "1.5.0"
+description = "Recognize and manipulate faces from Python or from the command line."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+authors = [
+    { name = "Adam Geitgey", email = "ageitgey@gmail.com" },
+]
+maintainers = [
+    { name = "Community Maintainers" },
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+keywords = [
+    "face_recognition",
+    "computer-vision",
+    "deep-learning",
+]
+dependencies = [
+    "click>=8.1",
+    "dlib>=19.24",
+    "face-recognition-models @ git+https://github.com/dkujawski/face_recognition_models.git",
+    "numpy>=1.24",
+    "Pillow>=10.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/ageitgey/face_recognition"
+Documentation = "https://github.com/ageitgey/face_recognition#readme"
+Source = "https://github.com/ageitgey/face_recognition"
+Issues = "https://github.com/ageitgey/face_recognition/issues"
+
+[project.scripts]
+face_recognition = "face_recognition.face_recognition_cli:main"
+face_detection = "face_recognition.face_detection_cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "ruff>=0.3.0",
+    "mypy>=1.8.0",
+]
+docs = [
+    "mkdocs>=1.5.0",
+    "mkdocs-material>=9.5.0",
+]
+
+[tool.hatch.build]
+include = [
+    "face_recognition",
+]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "docs",
+    "examples",
+    "tests",
+]
+exclude = [
+    "docker",
+    "docker-compose.yml",
+    "Dockerfile",
+    "Dockerfile.gpu",
+]
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+src = ["face_recognition", "tests"]
+extend-exclude = ["examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]
+
+[tool.uv]
+python-preference = "managed"
+default-groups = ["dev"]
+
+[dependency-groups]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "ruff>=0.3.0",
+    "mypy>=1.8.0",
+]
+docs = [
+    "mkdocs>=1.5.0",
+    "mkdocs-material>=9.5.0",
+]

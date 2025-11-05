@@ -1,5 +1,5 @@
-import face_recognition
 import cv2
+import face_recognition
 
 # This code finds all faces in a list of images using the CNN model.
 #
@@ -49,7 +49,11 @@ while video_capture.isOpened():
             for face_location in face_locations:
                 # Print the location of each face in this frame
                 top, right, bottom, left = face_location
-                print(" - A face is located at pixel location Top: {}, Left: {}, Bottom: {}, Right: {}".format(top, left, bottom, right))
+                print(
+                    " - A face is located at pixel location Top: {}, Left: {}, Bottom: {}, Right: {}".format(
+                        top, left, bottom, right
+                    )
+                )
 
         # Clear the frames array to start the next batch
         frames = []

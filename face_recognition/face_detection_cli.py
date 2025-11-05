@@ -1,20 +1,23 @@
-# -*- coding: utf-8 -*-
-from __future__ import print_function
-import click
-import os
-import re
-import face_recognition.api as face_recognition
-import multiprocessing
-import sys
+from __future__ import annotations
+
 import itertools
+from pathlib import Path
+from typing import Literal
+
+import click
+
+import face_recognition.api as face_recognition
+from face_recognition.cli_utils import get_multiprocessing_context, image_files_in_folder
 
 
-def print_result(filename, location):
+def print_result(filename: Path, location: tuple[int, int, int, int]) -> None:
+    """Print the face detection result as CSV."""
     top, right, bottom, left = location
-    print("{},{},{},{},{}".format(filename, top, right, bottom, left))
+    click.echo(f"{filename},{top},{right},{bottom},{left}")
 
 
-def test_image(image_to_check, model, upsample):
+def test_image(image_to_check: Path, model: Literal["hog", "cnn"], upsample: int) -> None:
+    """Run face detection on a single image."""
     unknown_image = face_recognition.load_image_file(image_to_check)
     face_locations = face_recognition.face_locations(unknown_image, number_of_times_to_upsample=upsample, model=model)
 
@@ -22,50 +25,64 @@ def test_image(image_to_check, model, upsample):
         print_result(image_to_check, face_location)
 
 
-def image_files_in_folder(folder):
-    return [os.path.join(folder, f) for f in os.listdir(folder) if re.match(r'.*\.(jpg|jpeg|png)', f, flags=re.I)]
+def process_images_in_process_pool(
+    images_to_check: list[Path],
+    number_of_cpus: int,
+    model: Literal["hog", "cnn"],
+    upsample: int,
+) -> None:
+    """Process multiple images in parallel using a multiprocessing pool."""
+    processes = None if number_of_cpus == -1 else number_of_cpus
 
-
-def process_images_in_process_pool(images_to_check, number_of_cpus, model, upsample):
-    if number_of_cpus == -1:
-        processes = None
-    else:
-        processes = number_of_cpus
-
-    # macOS will crash due to a bug in libdispatch if you don't use 'forkserver'
-    context = multiprocessing
-    if "forkserver" in multiprocessing.get_all_start_methods():
-        context = multiprocessing.get_context("forkserver")
-
-    pool = context.Pool(processes=processes)
-
-    function_parameters = zip(
-        images_to_check,
-        itertools.repeat(model),
-        itertools.repeat(upsample),
-    )
-
-    pool.starmap(test_image, function_parameters)
+    ctx = get_multiprocessing_context()
+    with ctx.Pool(processes=processes) as pool:
+        function_parameters = zip(
+            images_to_check,
+            itertools.repeat(model),
+            itertools.repeat(upsample),
+        )
+        pool.starmap(test_image, function_parameters)
 
 
 @click.command()
-@click.argument('image_to_check')
-@click.option('--cpus', default=1, help='number of CPU cores to use in parallel. -1 means "use all in system"')
-@click.option('--model', default="hog", help='Which face detection model to use. Options are "hog" or "cnn".')
-@click.option('--upsample', default=0, help='How many times to upsample the image looking for faces. Higher numbers find smaller faces.')
-def main(image_to_check, cpus, model, upsample):
-    # Multi-core processing only supported on Python 3.4 or greater
-    if (sys.version_info < (3, 4)) and cpus != 1:
-        click.echo("WARNING: Multi-processing support requires Python 3.4 or greater. Falling back to single-threaded processing!")
-        cpus = 1
+@click.argument(
+    "image_to_check",
+    type=click.Path(exists=True, readable=True, path_type=Path),
+)
+@click.option(
+    "--cpus",
+    default=1,
+    type=int,
+    show_default=True,
+    help='Number of CPU cores to use in parallel (use "-1" for all cores).',
+)
+@click.option(
+    "--model",
+    default="hog",
+    type=click.Choice(["hog", "cnn"], case_sensitive=False),
+    show_default=True,
+    help='Face detection model to use ("hog" is CPU-friendly, "cnn" requires GPU/CUDA).',
+)
+@click.option(
+    "--upsample",
+    default=0,
+    type=int,
+    show_default=True,
+    help="Number of times to upsample the image when searching for faces.",
+)
+def main(image_to_check: Path, cpus: int, model: str, upsample: int) -> None:
+    """Command line tool for detecting faces in images."""
+    selected_model = model.lower()
 
-    if os.path.isdir(image_to_check):
-        if cpus == 1:
-            [test_image(image_file, model, upsample) for image_file in image_files_in_folder(image_to_check)]
+    if image_to_check.is_dir():
+        images = image_files_in_folder(image_to_check)
+        if cpus == 1 or len(images) <= 1:
+            for image_file in images:
+                test_image(image_file, selected_model, upsample)
         else:
-            process_images_in_process_pool(image_files_in_folder(image_to_check), cpus, model, upsample)
+            process_images_in_process_pool(images, cpus, selected_model, upsample)
     else:
-        test_image(image_to_check, model, upsample)
+        test_image(image_to_check, selected_model, upsample)
 
 
 if __name__ == "__main__":
